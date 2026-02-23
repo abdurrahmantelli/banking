@@ -1,11 +1,14 @@
 package tr.com.sisbank.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tr.com.sisbank.model.BankAccount;
 import tr.com.sisbank.model.Transaction;
+import tr.com.sisbank.model.Customer;
 import tr.com.sisbank.repository.BankAccountRepository;
+import tr.com.sisbank.repository.CustomerRepository;
 import tr.com.sisbank.repository.TransactionRepository;
 
 import java.math.BigDecimal;
@@ -17,6 +20,8 @@ public class BankService {
 
     private final BankAccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
+    private final CustomerRepository customerRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public void transferMoney(String senderAccountNo, String receiverAccountNo, BigDecimal amount) {
@@ -41,6 +46,65 @@ public class BankService {
         // Kayıtlar (Transactions)
         createTransaction(sender, "TRANSFER_SEND", amount, "To: " + receiverAccountNo, receiverAccountNo);
         createTransaction(receiver, "TRANSFER_RECEIVE", amount, "From: " + senderAccountNo, senderAccountNo);
+    }
+
+    @Transactional
+    public Customer createCustomer(String username, String email, String firstName, String lastName) {
+        Customer customer = new Customer();
+        customer.setUsername(username);
+        customer.setPassword(passwordEncoder.encode("123456")); // Default password
+        customer.setEmail(email);
+        customer.setRole("ROLE_CUSTOMER");
+        customer.setFirstName(firstName);
+        customer.setLastName(lastName);
+        customer.setCustomerNo("CUST" + System.currentTimeMillis() % 10000);
+        return customerRepository.save(customer);
+    }
+
+    @Transactional
+    public BankAccount createAccount(Long customerId, String accountNo, BigDecimal initialBalance) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new RuntimeException("Müşteri bulunamadı"));
+        
+        BankAccount account = new BankAccount();
+        account.setAccountNumber(accountNo);
+        account.setAccountName("Vadesiz TL");
+        account.setBalance(initialBalance);
+        account.setCustomer(customer);
+        return accountRepository.save(account);
+    }
+
+    @Transactional
+    public void depositMoney(String accountNo, BigDecimal amount) {
+        BankAccount account = accountRepository.findByAccountNumber(accountNo)
+                .orElseThrow(() -> new RuntimeException("Hesap bulunamadı: " + accountNo));
+        
+        account.setBalance(account.getBalance().add(amount));
+        accountRepository.save(account);
+        
+        createTransaction(account, "DEPOSIT", amount, "Nakit Yatırma", null);
+    }
+
+    @Transactional
+    public void withdrawMoney(String accountNo, BigDecimal amount) {
+        BankAccount account = accountRepository.findByAccountNumber(accountNo)
+                .orElseThrow(() -> new RuntimeException("Hesap bulunamadı: " + accountNo));
+
+        if (account.getBalance().compareTo(amount) < 0) {
+            throw new RuntimeException("Yetersiz bakiye!");
+        }
+
+        account.setBalance(account.getBalance().subtract(amount));
+        accountRepository.save(account);
+        
+        createTransaction(account, "WITHDRAW", amount, "Nakit Çekme", null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BankAccount> getAccountsByUsername(String username) {
+        Customer customer = customerRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Müşteri bulunamadı"));
+        return customer.getAccounts();
     }
 
     private void createTransaction(BankAccount account, String type, BigDecimal amount, String desc, String counterpart) {
