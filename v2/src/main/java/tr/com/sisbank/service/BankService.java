@@ -12,6 +12,7 @@ import tr.com.sisbank.repository.CustomerRepository;
 import tr.com.sisbank.repository.TransactionRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 @Service
