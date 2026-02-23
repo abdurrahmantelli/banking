@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC "-//Hibernate/Hibernate Mapping DTD//EN"
+		"http://hibernate.sourceforge.net/hibernate-mapping-3.0.dtd">
+
+<hibernate-mapping auto-import="true" default-lazy="false">
+
+	<class name="tr.com.sisbank.model.User" table="user">
+		<id name="id" column="id">
+			<generator class="identity"/>
+		</id>
+		<property name="username" column="username"/>
+		<property name="password" column="password"/>
+		<property name="authority" column="authority"/>
+		<joined-subclass name="tr.com.sisbank.model.Customer" table="customer">
+      		<key column="id"/>
+			<property name="customerNo" column="customer_no"/>
+			<property name="customerName" column="customer_name"/>
+			<property name="customerSurname" column="customer_surname"/>
+			<property name="email" column="customer_email"/>
+			<property name="phoneNumber" column="customer_phonenumber"/>
+			<property name="customerCity" column="customer_city"/>
+			<property name="customerCounty" column="customer_county"/>
+			<property name="zipCode" column="customer_zipcode"/>
+			<property name="address" column="customer_address"/>
+    	</joined-subclass>
+    	<joined-subclass name="tr.com.sisbank.model.Officer" table="officer">
+			<key column="id"/>
+			<property name="officerName" column="officer_name"/>
+			<property name="email" column="officer_email"/>
+		</joined-subclass>
+	</class>
+	
+
+    <class name="tr.com.sisbank.model.Setting" table="setting">
+		<id name="key" column="setting_key"></id>
+		<property name="value" column="setting_value"/>
+	</class>
+	
+	<class name="tr.com.sisbank.model.BankAccount" table="bankaccount">
+		<id name="id" column="id">
+			<generator class="identity"/>
+		</id>
+		<property name="accountName" column="bankaccount_name"/>
+		<property name="accountNumber" column="bankaccount_number"/>
+		<property name="balance" column="bankaccount_balance"/>
+		<many-to-one name="customer" column="customer_id" class="tr.com.sisbank.model.Customer"/>
+		<set name="transactions" inverse="true" cascade="all">
+			<key column="account_id"/>
+			<one-to-many class="tr.com.sisbank.model.Transaction"/>
+		</set>	
+	</class>
+	
+	<class name="tr.com.sisbank.model.Transaction" table="transaction">
+		<id name="id" column="id">
+			<generator class="identity"/>
+		</id>
+		<property name="senderAccountNo" column="sender_account_no"/>
+		<property name="receiverAccountNo" column="receiver_account_no"/>
+		<property name="amount" column="amount"/>
+		<property name="transactionDate" column="transaction_date"/>
+		<many-to-one name="account" column="account_id" class="tr.com.sisbank.model.BankAccount"/>
+	</class>
+
+   
+
+	<class name="tr.com.sisbank.model.Branch" table="branch">
+		<id name="id" column="id">
+			<generator class="identity"/>
+		</id>
+		<property name="branchName" column="branch_name"/>
+		<property name="branchCity" column="branch_city"/>
+		<property name="branchCounty" column="branch_county"/>
+		<property name="zipcode" column="branch_zipcode"/>
+		<property name="address" column="branch_address"/>	
+	</class>
+
+
+</hibernate-mapping>

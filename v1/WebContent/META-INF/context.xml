@@ -1,0 +1,3 @@
+<!-- Tomcat context descriptor used for specifying a custom ClassLoader -->
+<Context path="/sisbank" reloadable="false">
+</Context>
