@@ -1,28 +1,78 @@
 # SisBank v2.0 - Modernized Banking API
 
-SisBank v1.0 projesinin günümüz standartlarına (Spring Boot 3, REST API) göre yeniden yazılmış hali.
+SisBank v1.0 projesinin günümüz standartlarına göre yeniden yazılmış ve genişletilmiş hali.
 
-## ✨ Yenilikler (v1.0 vs v2.0)
-- **Framework:** Spring Boot 3.2+ (Eski XML konfigürasyonları tamamen kaldırıldı).
-- **Veritabanı:** Spring Data JPA + MySQL (Hibernate mapping artık @Entity anotasyonları ile sağlanıyor).
-- **Bağlantı Hassasiyeti:** Parasal işlemler için `double` yerine `BigDecimal` kullanımı.
-- **Mimari:** RESTful API yapısı (JSON tabanlı iletişim).
-- **Güvenlik:** Java tabanlı Spring Security yapılandırması.
-- **Hata Yönetimi:** Konsol çıktıları yerine merkezi Exception Handling ve Transactional rollback güvenliği.
+## ✨ v1.0'dan v2.0'a Yenilikler
 
-## 🚀 Teknolojiler
-- Java 17
-- Spring Boot
-- Spring Data JPA
-- MySQL / H2 (Testing)
-- Lombok
-- JUnit 5 & AssertJ
-
-## 🛠️ Başlangıç
-Projeyi çalıştırmak için:
-1. `src/main/resources/application.properties` dosyasındaki MySQL bilgilerini ayarlayın.
-2. `mvn clean install` komutuyla bağımlılıkları yükleyin.
-3. `mvn spring-boot:run` ile uygulamayı başlatın.
+| Konu | v1.0 | v2.0 |
+| :--- | :--- | :--- |
+| Framework | Spring MVC + XML Config | Spring Boot 3.2 |
+| ORM | Hibernate (hbm.xml) | Spring Data JPA (@Entity) |
+| Güvenlik | Spring Security 3 (XML) | Spring Security 6 (JWT) |
+| Para Birimi | `double` | `BigDecimal` |
+| Cache | Yok | Redis (CDC ile otomatik senkron) |
+| Mesajlaşma | Yok | Apache Kafka |
+| CDC | Yok | Debezium |
 
 ---
-*Bu proje SisBank serisinin modernizasyon aşamasıdır.*
+
+## 🏗️ v2 Mimari Yapısı (App, DB, Cache)
+
+Aşağıdaki şemada uygulamanın veritabanı ve cache katmanları ile nasıl etkileşime girdiği gösterilmiştir:
+
+```
+      ┌───────────────────┐
+      │   Client / User   │
+      └─────────┬─────────┘
+                │ REST API (JWT)
+                ▼
+      ┌───────────────────┐
+      │   Spring Boot     │
+      │   Application     │
+      └──────┬─────┬──────┘
+             │     │
+    (1) Write│     │(2) Read (Fast Path)
+             ▼     ▼
+      ┌────────────┐     ┌────────────┐
+      │  MySQL DB  │     │   Redis    │
+      │ (Primary)  │     │  (Cache)   │
+      └─────┬──────┘     └─────▲──────┘
+            │                  │
+            │      (3) CDC     │
+            └──────────────────┘
+              Debezium + Kafka 
+              + Python Bridge
+```
+
+1.  **Write Path:** Uygulama tüm yazma işlemlerini (Insert/Update) doğrudan MySQL veritabanına yapar.
+2.  **Read Path:** Okuma işlemleri öncelikle hızlı Redis cache katmanından karşılanması hedeflenir.
+3.  **CDC Sync:** MySQL'deki her değişim Debezium/Kafka zinciri üzerinden saniyeler içinde Redis'e aktarılır.
+
+---
+
+## 🛠️ Teknolojiler
+
+**Backend:**
+- Java 17, Spring Boot 3.2, JPA, Security (JWT), Kafka, Redis
+
+**Altyapı (Docker):**
+- MySQL 8, Kafka, Zookeeper, Debezium, Redis 7
+
+---
+
+## 🐳 Docker ile Altyapıyı Başlatma
+
+Altyapı servislerini (Kafka, DB, Cache vb.) Docker üzerinden başlatabilirsiniz:
+
+```bash
+cd v2/
+docker-compose up -d
+```
+
+Ardından uygulamayı başlatın:
+```bash
+mvn spring-boot:run
+```
+
+---
+*Bu proje SisBank serisinin modernizasyon ve sistem mühendisliği aşamasıdır.*
