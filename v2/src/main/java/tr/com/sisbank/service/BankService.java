@@ -23,6 +23,9 @@ public class BankService {
     private final TransactionRepository transactionRepository;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final org.springframework.data.redis.core.RedisTemplate<String, Object> redisTemplate;
+
+    private static final String ACCOUNT_CACHE_PREFIX = "account:";
 
     @Transactional
     public void transferMoney(String senderAccountNo, String receiverAccountNo, BigDecimal amount) {
@@ -106,6 +109,23 @@ public class BankService {
         Customer customer = customerRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("Müşteri bulunamadı"));
         return customer.getAccounts();
+    }
+
+    public BankAccount getAccountCached(String accountNo) {
+        // 1. Önce Redis'e bak
+        BankAccount cachedAccount = (BankAccount) redisTemplate.opsForValue().get(ACCOUNT_CACHE_PREFIX + accountNo);
+        if (cachedAccount != null) {
+            return cachedAccount;
+        }
+
+        // 2. Yoksa DB'den oku
+        BankAccount account = accountRepository.findByAccountNumber(accountNo)
+                .orElseThrow(() -> new RuntimeException("Hesap bulunamadı: " + accountNo));
+
+        // 3. DB'den geleni Redis'e yaz (opsiyonel, CDC zaten yazacak ama ilk sefer için hızlandırır)
+        redisTemplate.opsForValue().set(ACCOUNT_CACHE_PREFIX + accountNo, account, 1, java.util.concurrent.TimeUnit.HOURS);
+
+        return account;
     }
 
     private void createTransaction(BankAccount account, String type, BigDecimal amount, String desc, String counterpart) {
